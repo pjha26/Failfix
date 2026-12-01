@@ -17,6 +17,15 @@ Fixture inputs are in `evals/cases/<case>/input.json`. They are public first-par
 
 ## Commands
 
+Run the before-and-after verifier for the three checked-in, reviewed repairs:
+
+```sh
+npm run eval:verify
+npm run eval:verify -- zero
+```
+
+The original test must fail with an assertion on the buggy source. The original and separately reviewed regression tests must both pass on the fixed source for the result to be verified. The command prints both stages and writes per-test results under `evals/runs/fixture-verification-*/report.json`. This command runs offline and uses the checked-in fixture code and reviewed repairs.
+
 Preview the cases without starting a server or making requests:
 
 ```sh
