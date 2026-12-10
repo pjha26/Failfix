@@ -15,6 +15,27 @@ test('a saved walkthrough exports applicable changes and invalidates stale resul
     page.getByText('Saved example · hand-authored walkthrough'),
   ).toBeVisible();
   await expect(page.getByText('Tests have not been run here')).toBeVisible();
+  const compare = page.getByRole('button', { name: 'Compare before and after' });
+  await compare.click();
+  await expect(compare).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Before source')).toContainText('return value || 3;');
+  await expect(page.getByLabel('After source')).toContainText('return value ?? 3;');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await compare.click();
+  await expect(page.getByLabel('Proposed unified patch')).toBeVisible();
+
+  await page.getByLabel('Local test outcome').selectOption('passed');
+  const pendingReview = page.waitForEvent('download');
+  const reviewButton = page.getByRole('button', { name: 'Download review report' });
+  await reviewButton.click();
+  const review = await pendingReview;
+  expect(review.suggestedFilename()).toBe('failfix-review.txt');
+  const report = await readFile((await review.path())!, 'utf8');
+  expect(report).toContain('Proposal: Hand-authored example');
+  expect(report).toContain('Local test outcome (reported by developer): Passed');
+  expect(report).toContain('Original test: tests/retry-count.test.ts');
+  expect(report).not.toContain('return value');
+  expect(report).not.toContain('AssertionError');
   await page.getByRole('tab', { name: 'Regression test', exact: true }).click();
   await expect(page.getByLabel('Proposed regression test')).toContainText(
     'toBe(0)',
@@ -37,6 +58,7 @@ test('a saved walkthrough exports applicable changes and invalidates stale resul
     .getByRole('textbox', { name: 'Source code', exact: true })
     .fill('export const changed = true;');
   await expect(page.getByRole('link', { name: /View findings/ })).toHaveCount(0);
+  await expect(reviewButton).toHaveCount(0);
   await expect(page.getByText(/Inputs changed. Reanalyze/)).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Download patch' }),

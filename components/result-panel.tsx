@@ -1,10 +1,53 @@
 'use client';
 import { useState } from 'react';
+import { parsePatch } from 'diff';
 import {
   byteLength,
   type AnalysisInput,
   type AnalysisResponse,
 } from '@/lib/contracts';
+
+const verificationLabels = {
+  'not-run': 'Not run',
+  passed: 'Passed',
+  'still-failing': 'Still failing',
+} as const;
+
+function PatchComparison({ patch }: { patch: string }) {
+  const hunks = parsePatch(patch)[0]?.hunks ?? [];
+  return (
+    <div className="patch-comparison" aria-label="Source comparison">
+      {hunks.map((hunk) => (
+        <div className="comparison-hunk" key={hunk.oldStart}>
+          {(['Before', 'After'] as const).map((side) => {
+            const before = side === 'Before';
+            const marker = before ? '-' : '+';
+            const start = before ? hunk.oldStart : hunk.newStart;
+            return (
+              <section className="comparison-side" key={side}>
+                <h4>{side} <span>Line {Math.max(1, start)}</span></h4>
+                <pre className="diff-view" aria-label={side + ' source'} tabIndex={0}>
+                  <code>
+                    {hunk.lines
+                      .filter((line) => line.startsWith(' ') || line.startsWith(marker))
+                      .map((line, index) => (
+                        <span
+                          key={index}
+                          className={line.startsWith(marker) ? (before ? 'diff-remove' : 'diff-add') : undefined}
+                        >
+                          {line || ' '}{'\n'}
+                        </span>
+                      ))}
+                  </code>
+                </pre>
+              </section>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function download(filename: string, content: string) {
   const url = URL.createObjectURL(
@@ -41,17 +84,43 @@ export function ResultPanel({
   onReanalyze?: (expectedBehavior: string) => void;
 }) {
   const [view, setView] = useState<'patch' | 'test'>('patch');
+  const [compare, setCompare] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const [expectedBehavior, setExpectedBehavior] = useState(
     input.expectedBehavior,
   );
-  const [verification, setVerification] = useState('not-run');
+  const [verification, setVerification] =
+    useState<keyof typeof verificationLabels>('not-run');
   const { analysis, artifacts } = result;
   const updatedBehavior = expectedBehavior.trim();
   const behaviorTooLong = byteLength(updatedBehavior) > 2048;
   const canReanalyze =
     !busy && !behaviorTooLong && !!updatedBehavior &&
     updatedBehavior !== input.expectedBehavior.trim();
+  function downloadReview() {
+    if (!artifacts || stale || busy) return;
+    const origin = savedExample
+      ? 'Hand-authored example'
+      : result.origin === 'manual'
+        ? 'User-supplied proposal'
+        : 'Groq proposal';
+    download('failfix-review.txt', [
+      'FailFix repair review',
+      '',
+      `Proposal: ${origin}`,
+      `Reference: ${result.requestId}`,
+      'Patch applicability: Matches the supplied source',
+      `Local test outcome (reported by developer): ${verificationLabels[verification]}`,
+      'Verification source: Developer self-report',
+      '',
+      `Source file: ${input.source.path}`,
+      `Original test: ${input.test.path}`,
+      `Proposed regression test: ${artifacts.regressionPath}`,
+      '',
+      'Share with the separately downloaded patch if appropriate.',
+      '',
+    ].join('\n'));
+  }
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -206,6 +275,16 @@ export function ResultPanel({
             <span>
               {view === 'patch' ? input.source.path : artifacts.regressionPath}
             </span>
+            {view === 'patch' && (
+              <button
+                className="text-button comparison-toggle"
+                aria-pressed={compare && !stale}
+                disabled={stale}
+                onClick={() => setCompare(!compare)}
+              >
+                Compare before and after
+              </button>
+            )}
             <button
               className="text-button"
               disabled={stale}
@@ -218,7 +297,11 @@ export function ResultPanel({
               Copy {view === 'patch' ? 'patch' : 'test'}
             </button>
           </div>
-          <pre
+          {view === 'patch' && compare && !stale ? (
+            <div id="change-content">
+              <PatchComparison patch={artifacts.patch} />
+            </div>
+          ) : <pre
             className="diff-view"
             id="change-content"
             tabIndex={0}
@@ -249,7 +332,7 @@ export function ResultPanel({
                   ))
                 : artifacts.regressionTest}
             </code>
-          </pre>
+          </pre>}
           <div className="downloads">
             <button
               className="secondary-button"
@@ -302,14 +385,19 @@ export function ResultPanel({
                   <select
                     value={verification}
                     disabled={busy}
-                    onChange={(event) => setVerification(event.target.value)}
+                    onChange={(event) =>
+                      setVerification(event.target.value as keyof typeof verificationLabels)
+                    }
                   >
                     <option value="not-run">Not run</option>
                     <option value="passed">Passed</option>
                     <option value="still-failing">Still failing</option>
                   </select>
                 </label>
-                <p>Your report applies to this result and stays in this browser tab.</p>
+                <p>The outcome stays in this tab. The review report includes file names and test status.</p>
+                <button className="secondary-button" disabled={busy} onClick={downloadReview}>
+                  Download review report
+                </button>
               </>
             )}
           </div>
