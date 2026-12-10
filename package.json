@@ -13,7 +13,8 @@
     "test:browser": "playwright test",
     "check:api": "node scripts/check-api.mjs",
     "eval:ai": "node scripts/evaluate-ai.mjs",
-    "eval:verify": "node scripts/verify-fixtures.mjs"
+    "eval:verify": "node scripts/verify-fixtures.mjs",
+    "eval:repair": "node scripts/repair-fixtures.mjs"
   },
   "dependencies": {
     "diff": "^9.0.0",

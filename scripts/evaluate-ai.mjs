@@ -81,7 +81,7 @@ export async function loadCases(ids) {
   );
 }
 
-async function boundedJson(response) {
+export async function boundedJson(response) {
   if (!response.body) throw new Error('INVALID_RESPONSE');
   const reader = response.body.getReader();
   const chunks = [];

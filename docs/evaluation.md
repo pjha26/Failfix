@@ -26,6 +26,21 @@ npm run eval:verify -- zero
 
 The original test must fail with an assertion on the buggy source. The original and separately reviewed regression tests must both pass on the fixed source for the result to be verified. The command prints both stages and writes per-test results under `evals/runs/fixture-verification-*/report.json`. This command runs offline and uses the checked-in fixture code and reviewed repairs.
 
+### Live fixture repair
+
+Start FailFix with Groq configured, then run:
+
+```sh
+npm run eval:repair -- --live
+npm run eval:repair -- --live --case zero
+```
+
+The runner first reproduces the bug, then requests a proposal through the local FailFix API. It checks patch applicability and matches the resulting source against a small set of reviewed fixture candidates. Vitest runs the matching checked-in code and the two fixed test suites. Proposed source outside this set is reported as unverified. Model-authored tests remain review artifacts.
+
+If a candidate fails an assertion, the runner includes the failed assertion and previous candidate in one follow-up request. The report at `evals/runs/repair-loop-*/report.json` records the baseline, each request, available model and token metadata, and the test outcomes. Provider and runner errors are separate from failed tests.
+
+### Live model evaluation
+
 Preview the cases without starting a server or making requests:
 
 ```sh
