@@ -1,6 +1,14 @@
-# Operations and future deployment
+# Operations and beta deployment
 
-Hosting is deferred at the owner's request. These are setup instructions, not a deployment confirmation.
+## Free beta on Render
+
+1. In the Render dashboard, create a [Blueprint](https://render.com/docs/infrastructure-as-code) from the FailFix GitHub repository on `main`. The repository's [render.yaml](../render.yaml) defines a Free Node web service that binds to Render's port and checks `/api/health`.
+2. Confirm the Free plan during setup. Automatic deploys are off so you can promote a tested commit from the dashboard. The build checks the production lockfile for known moderate or higher vulnerabilities before compiling. Render supplies the default HTTPS origin. For a custom domain, set `APP_ORIGIN` before rebuilding.
+3. Open the assigned URL and test a saved walkthrough, a manual proposal, and a build investigation before inviting testers. Use public or nonconfidential inputs. Anyone with the link can access this configuration.
+
+The default beta pauses live Groq analysis. Saved walkthroughs, manual proposal review, and the Build Desk work without a provider key. Before enabling live analysis on a public URL, establish access controls and a provider-side budget for the beta. The process-local limiter resets on restart and cannot enforce a total spend cap.
+
+Render's [Free tier](https://render.com/docs/free) sleeps after 15 minutes of inactivity. Expect a cold start when the next tester opens the site.
 
 ## Environment
 
@@ -33,7 +41,7 @@ In-memory counters reset after restart and are separate across processes. The 10
 
 1. Health and the workspace respond over HTTPS.
 2. Each saved walkthrough loads and downloads correctly.
-3. A tiny real API call succeeds using only first-party code.
+3. In the default beta, confirm live analysis is disabled and a manual proposal produces a downloadable patch. On an installation that explicitly enables Groq, run a live check using first-party code.
 4. Provider access errors retain inputs and show a safe message.
 5. Cross-origin requests, oversized bodies, concurrency pressure, and the operator kill switch behave correctly.
 6. No key appears in built browser assets or the repository. Logs contain no input/output code.
@@ -52,7 +60,7 @@ In-memory counters reset after restart and are separate across processes. The 10
 
 ## Public origin
 
-Set `APP_ORIGIN` before the production build to the canonical HTTPS site origin when deploying behind a reverse proxy. Without it, the request protocol and Host header identify the browser-facing origin; forwarded-host headers are not trusted. This accommodates Next.js internal hostnames while retaining exact origin and cross-site checks. The same public origin supplies canonical links, social card URLs, and the three-page sitemap. Render can also supply the public origin through `RENDER_EXTERNAL_URL`. Builds without a public HTTPS origin discourage indexing. Rebuild after changing domains.
+Set `APP_ORIGIN` before the production build when using a custom public HTTPS origin. Render supplies `RENDER_EXTERNAL_URL` for its default hostname. On other hosts without either setting, request origin checks use the request protocol and Host header. Forwarded-host headers are ignored. The configured public origin also supplies canonical links, social card URLs, and the sitemap. Builds without a public HTTPS origin discourage indexing. Rebuild after changing domains.
 
 ## Groq compatibility and free-tier limits
 

@@ -30,6 +30,7 @@ export default async function WorkspacePage({
       key={example?.id || 'blank'}
       initialExampleId={example?.id}
       initialResult={initialResult}
+      analysisEnabled={process.env.ANALYSIS_ENABLED !== 'false'}
     />
   );
 }

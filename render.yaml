@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: failfix-beta
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    buildCommand: npx --yes npm@11.6.4 ci --include=dev && npm audit --omit=dev --audit-level=moderate && npm run build
+    startCommand: npm start -- --hostname 0.0.0.0 --port "$PORT"
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: ANALYSIS_ENABLED
+        value: "false"

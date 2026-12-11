@@ -27,7 +27,9 @@ export async function readJsonRequest(
   let expectedOrigin: string;
   try {
     const publicUrl = new URL(
-      process.env.APP_ORIGIN || incoming.protocol + '//' + host,
+      process.env.APP_ORIGIN ||
+        process.env.RENDER_EXTERNAL_URL ||
+        incoming.protocol + '//' + host,
     );
     if (!['http:', 'https:'].includes(publicUrl.protocol))
       throw new Error('Invalid protocol');

@@ -25,9 +25,11 @@ type InputTab = 'source' | 'test' | 'log';
 export default function Workspace({
   initialExampleId,
   initialResult,
+  analysisEnabled,
 }: {
   initialExampleId?: string;
   initialResult?: AnalysisResponse;
+  analysisEnabled: boolean;
 }) {
   const initialExample = examples.find(
     (example) => example.id === initialExampleId,
@@ -107,7 +109,7 @@ export default function Workspace({
     }
   }
   async function analyze(candidate = input) {
-    if (controller.current || reviewing) return;
+    if (!analysisEnabled || controller.current || reviewing) return;
     setError('');
     setNotice('');
     const parsed = inputSchema.safeParse(candidate);
@@ -537,7 +539,8 @@ export default function Workspace({
                 <button
                   className="primary-button"
                   onClick={() => void analyze()}
-                  disabled={loading || reviewing}
+                  disabled={!analysisEnabled || loading || reviewing}
+                  aria-describedby={!analysisEnabled ? 'analysis-availability' : undefined}
                 >
                   {loading ? (
                     <>
@@ -572,6 +575,12 @@ export default function Workspace({
                   {error && <a href="#test-findings">View review error ↓</a>}
                 </div>
               </div>
+              {!analysisEnabled && (
+                <p id="analysis-availability" className="privacy-note">
+                  Live AI analysis is paused. Open a saved walkthrough or{' '}
+                  <a href="#manual-review">review a proposal without an API key</a>.
+                </p>
+              )}
               <div id="manual-review">
                 <ManualWorkflow
                   input={input}
@@ -648,7 +657,7 @@ export default function Workspace({
                   savedExample={savedExample}
                   onEvidence={jumpToEvidence}
                   onReanalyze={
-                    result.origin === 'manual'
+                    !analysisEnabled || result.origin === 'manual'
                       ? undefined
                       : (expectedBehavior) => void analyze({ ...input, expectedBehavior })
                   }

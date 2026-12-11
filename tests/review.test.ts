@@ -101,6 +101,7 @@ describe('no-key manual review', () => {
   });
   it('accepts the browser host even when the internal request URL uses localhost', async () => {
     vi.stubEnv('APP_ORIGIN', '');
+    vi.stubEnv('RENDER_EXTERNAL_URL', '');
     const response = await POST(
       request(
         { input: example.input, proposal: example.analysis },
@@ -108,6 +109,17 @@ describe('no-key manual review', () => {
       ),
     );
     expect(response.status).toBe(200);
+  });
+  it('accepts the managed Render origin behind a proxy and respects a custom origin', async () => {
+    vi.stubEnv('APP_ORIGIN', '');
+    vi.stubEnv('RENDER_EXTERNAL_URL', 'https://failfix-beta.onrender.com');
+    const body = { input: example.input, proposal: example.analysis };
+    const submit = (origin: string) => POST(request(body, { origin, host: 'localhost:10000' }));
+    expect((await submit('https://failfix-beta.onrender.com')).status).toBe(200);
+    expect((await submit('http://localhost:10000')).status).toBe(403);
+    vi.stubEnv('APP_ORIGIN', 'https://beta.example');
+    expect((await submit('https://beta.example')).status).toBe(200);
+    expect((await submit('https://failfix-beta.onrender.com')).status).toBe(403);
   });
   it('uses a configured canonical origin without trusting forwarded host headers', async () => {
     vi.stubEnv('APP_ORIGIN', 'https://failfix.example');
