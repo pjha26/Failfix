@@ -6,6 +6,7 @@ import { inputSchema } from '@/lib/contracts';
 import { readJsonRequest } from '@/lib/http';
 import { buildArtifacts } from '@/lib/patch';
 import { gate, trustedClient } from '@/lib/limits';
+import { analysisMode, matchesAnalysisInvite } from '@/lib/analysis-access';
 
 export const runtime = 'nodejs';
 export const maxDuration = 100;
@@ -28,11 +29,18 @@ export async function POST(request: Request) {
           .join(' '),
         400,
       );
-    if (process.env.ANALYSIS_ENABLED === 'false')
+    const mode = analysisMode();
+    if (mode === 'paused')
       throw new AnalysisError(
         'ANALYSIS_DISABLED',
         'Live analysis is paused. You can still explore saved examples.',
         503,
+      );
+    if (mode === 'invite' && !matchesAnalysisInvite(request))
+      throw new AnalysisError(
+        'BETA_INVITE_REQUIRED',
+        'Enter the current beta access code to run live analysis.',
+        403,
       );
     if (!process.env.GROQ_API_KEY?.trim())
       throw new AnalysisError(

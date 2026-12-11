@@ -4,6 +4,7 @@ import '../ide.css';
 import Workspace from '@/components/workspace';
 import { examples } from '@/lib/examples';
 import { buildArtifacts } from '@/lib/patch';
+import { analysisMode } from '@/lib/analysis-access';
 
 export const metadata = pageMetadata(
   '/workspace',
@@ -30,7 +31,7 @@ export default async function WorkspacePage({
       key={example?.id || 'blank'}
       initialExampleId={example?.id}
       initialResult={initialResult}
-      analysisEnabled={process.env.ANALYSIS_ENABLED !== 'false'}
+      analysisMode={analysisMode()}
     />
   );
 }

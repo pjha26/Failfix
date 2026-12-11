@@ -43,6 +43,9 @@ const request = (body: unknown = input, headers: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.stubEnv('GROQ_API_KEY', 'test-only-not-a-real-key');
   vi.stubEnv('ANALYSIS_ENABLED', 'true');
+  vi.stubEnv('ANALYSIS_BETA_CODE', '');
+  vi.stubEnv('RENDER', '');
+  vi.stubEnv('RENDER_EXTERNAL_URL', '');
   vi.stubEnv('ANALYSIS_SESSION_LIMIT', '1000');
   vi.mocked(analyzeWithGroq).mockReset().mockResolvedValue({
     result,
@@ -146,6 +149,33 @@ describe('analysis boundary', () => {
     expect((await (await POST(request())).json()).code).toBe(
       'ANALYSIS_DISABLED',
     );
+    expect(analyzeWithGroq).not.toHaveBeenCalled();
+  });
+  it('requires a valid invite before calling Groq and rejects a rotated code', async () => {
+    const invite = 'T'.repeat(32);
+    const headers = { 'x-failfix-beta-code': invite };
+    vi.stubEnv('ANALYSIS_BETA_CODE', invite);
+    for (const attempt of [request(), request(input, { 'x-failfix-beta-code': 'X'.repeat(32) })]) {
+      const response = await POST(attempt);
+      expect(response.status).toBe(403);
+      expect((await response.json()).code).toBe('BETA_INVITE_REQUIRED');
+    }
+    expect(analyzeWithGroq).not.toHaveBeenCalled();
+    expect((await POST(request(input, headers))).status).toBe(200);
+    expect(analyzeWithGroq).toHaveBeenCalledOnce();
+    expect(vi.mocked(analyzeWithGroq).mock.calls[0][0]).toEqual(input);
+    vi.stubEnv('ANALYSIS_BETA_CODE', 'R'.repeat(32));
+    expect((await POST(request(input, headers))).status).toBe(403);
+    expect(analyzeWithGroq).toHaveBeenCalledOnce();
+  });
+  it('pauses hosted analysis with no code or a malformed code, even when enabled', async () => {
+    vi.stubEnv('RENDER', 'true');
+    for (const code of ['', 'short-code']) {
+      vi.stubEnv('ANALYSIS_BETA_CODE', code);
+      const response = await POST(request());
+      expect(response.status).toBe(503);
+      expect((await response.json()).code).toBe('ANALYSIS_DISABLED');
+    }
     expect(analyzeWithGroq).not.toHaveBeenCalled();
   });
   it.each([

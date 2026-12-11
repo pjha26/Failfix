@@ -633,11 +633,19 @@
 .workspace-ide .behavior-field label {
   font-size: 12px;
 }
-.workspace-ide .behavior-field textarea {
+.workspace-ide .behavior-field textarea,
+.workspace-ide .behavior-field input {
   background: var(--panel);
   border-color: var(--line);
   border-radius: 2px;
   font-size: 12px;
+}
+.workspace-ide .behavior-field input {
+  display: block;
+  width: min(100%, 280px);
+  padding: 8px;
+  color: var(--text);
+  border: 1px solid var(--line);
 }
 .workspace-ide .action-area {
   padding: 16px 18px;

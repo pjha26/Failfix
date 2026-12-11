@@ -13,6 +13,7 @@ import {
 } from '@/lib/contracts';
 import { ResultPanel } from './result-panel';
 import { ManualWorkflow } from './manual-workflow';
+import type { AnalysisMode } from '@/lib/analysis-access';
 
 const emptyInput: AnalysisInput = {
   source: { path: 'src/example.ts', text: '' },
@@ -25,11 +26,11 @@ type InputTab = 'source' | 'test' | 'log';
 export default function Workspace({
   initialExampleId,
   initialResult,
-  analysisEnabled,
+  analysisMode,
 }: {
   initialExampleId?: string;
   initialResult?: AnalysisResponse;
-  analysisEnabled: boolean;
+  analysisMode: AnalysisMode;
 }) {
   const initialExample = examples.find(
     (example) => example.id === initialExampleId,
@@ -61,6 +62,11 @@ export default function Workspace({
   const [proposalText, setProposalText] = useState('');
   const [reviewedProposal, setReviewedProposal] = useState('');
   const [reviewing, setReviewing] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
+  const analysisEnabled = analysisMode !== 'paused';
+  const needsInvite = analysisMode === 'invite';
+  const analysisReady =
+    analysisEnabled && (!needsInvite || /^[A-Za-z0-9_-]{32,128}$/.test(inviteCode.trim()));
   const serialized = JSON.stringify(input);
   const stale =
     !!result &&
@@ -109,7 +115,7 @@ export default function Workspace({
     }
   }
   async function analyze(candidate = input) {
-    if (!analysisEnabled || controller.current || reviewing) return;
+    if (!analysisReady || controller.current || reviewing) return;
     setError('');
     setNotice('');
     const parsed = inputSchema.safeParse(candidate);
@@ -135,7 +141,10 @@ export default function Workspace({
     try {
       const response = await fetch('/api/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(needsInvite ? { 'X-FailFix-Beta-Code': inviteCode.trim() } : {}),
+        },
         body: submitted,
         signal: active.signal,
       });
@@ -535,11 +544,26 @@ export default function Workspace({
                   rows={2}
                 />
               </div>
+              {needsInvite && (
+                <div className="behavior-field">
+                  <label htmlFor="analysis-invite">Beta access code</label>
+                  <input
+                    id="analysis-invite"
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={128}
+                    value={inviteCode}
+                    onChange={(event) => setInviteCode(event.target.value)}
+                    disabled={loading}
+                  />
+                </div>
+              )}
               <div className="action-area">
                 <button
                   className="primary-button"
                   onClick={() => void analyze()}
-                  disabled={!analysisEnabled || loading || reviewing}
+                  disabled={!analysisReady || loading || reviewing}
                   aria-describedby={!analysisEnabled ? 'analysis-availability' : undefined}
                 >
                   {loading ? (
@@ -657,7 +681,7 @@ export default function Workspace({
                   savedExample={savedExample}
                   onEvidence={jumpToEvidence}
                   onReanalyze={
-                    !analysisEnabled || result.origin === 'manual'
+                    !analysisReady || result.origin === 'manual'
                       ? undefined
                       : (expectedBehavior) => void analyze({ ...input, expectedBehavior })
                   }

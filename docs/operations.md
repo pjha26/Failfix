@@ -6,7 +6,15 @@
 2. Confirm the Free plan during setup. Automatic deploys are off so you can promote a tested commit from the dashboard. The build checks the production lockfile for known moderate or higher vulnerabilities before compiling. Render supplies the default HTTPS origin. For a custom domain, set `APP_ORIGIN` before rebuilding.
 3. Open the assigned URL and test a saved walkthrough, a manual proposal, and a build investigation before inviting testers. Use public or nonconfidential inputs. Anyone with the link can access this configuration.
 
-The default beta pauses live Groq analysis. Saved walkthroughs, manual proposal review, and the Build Desk work without a provider key. Before enabling live analysis on a public URL, establish access controls and a provider-side budget for the beta. The process-local limiter resets on restart and cannot enforce a total spend cap.
+The default beta pauses live Groq analysis. Saved walkthroughs, manual proposal review, and the Build Desk work without a provider key or an invite.
+
+### Enable live analysis for invited testers
+
+1. Generate a random shared code with `node -e "console.log(require('node:crypto').randomBytes(24).toString('base64url'))"`.
+2. Set `ANALYSIS_BETA_CODE` and `GROQ_API_KEY` as server-side environment variables, enable live analysis with `ANALYSIS_ENABLED=true`, and redeploy. Update the Blueprint's setting in your deployment if it manages the pause switch. Render installations with a missing or malformed invite code keep live analysis paused.
+3. Share the code privately. Testers enter it in the Test Desk. It stays in browser memory and is sent to the FailFix server with each live analysis request. To revoke existing invites, replace the shared code and redeploy.
+
+Set a provider-side budget and use a low `ANALYSIS_SESSION_LIMIT` for the beta. The process-local limiter resets on restart and cannot enforce a total spend cap. The shared code controls access to live analysis. All other beta workflows remain accessible via the site URL.
 
 Render's [Free tier](https://render.com/docs/free) sleeps after 15 minutes of inactivity. Expect a cold start when the next tester opens the site.
 
@@ -17,6 +25,7 @@ Render's [Free tier](https://render.com/docs/free) sleeps after 15 minutes of in
 | `GROQ_API_KEY`             | Required for live calls; developer API key, server-side only                                      |
 | `GROQ_MODEL`               | Defaults to `openai/gpt-oss-20b`; must be eligible for the account                                |
 | `ANALYSIS_ENABLED`         | Set exactly `false` to pause live analysis                                                        |
+| `ANALYSIS_BETA_CODE`       | Shared server-side invite, 32–128 URL-safe characters. Required for live analysis on Render. |
 | `ANALYSIS_SESSION_LIMIT`   | Positive integer accepted-analysis ceiling per process; defaults to 100                           |
 | `TRUSTED_CLIENT_IP_HEADER` | Optional; configure only after verifying that the host overwrites it with a single trustworthy IP |
 
